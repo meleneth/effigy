@@ -1,6 +1,9 @@
 # frozen_string_literal: true
 require "rexml/document"
 require_relative "effigy/events"
+require_relative "effigy/easing"
+require_relative "effigy/polyline_path"
+require_relative "effigy/motion"
 require_relative "effigy/animation"
 require_relative "effigy/frames"
 require_relative "effigy/geometry"

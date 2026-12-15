@@ -294,3 +294,25 @@ and event APIs and manifest v3 apply to both authoring routes. Nested SVG
 viewports, use instances, resource coordinate systems and CSS transforms
 are not evaluated; use ordinary groups and shapes with SVG transform
 attributes. External or stylesheet-defined transforms are not detected.
+
+## Motion primitives
+
+Spatial paths are immutable and distance-parameterized, independently of
+timing. Motion primitives write the same target channels as keyframe tracks.
+
+```ruby
+route = Effigy::PolylinePath.new([[0, 0], [30, 0], [30, 60]])
+animation :fly, duration: 2 do
+  path_move :orb, route, at: 0.25, duration: 1.5, ease: :ease_in_out_cubic
+  fade :orb, from: 1, to: 0, at: 1.5, duration: 0.5
+  rotate :orb, from: 0, to: 180, duration: 2
+end
+```
+
+Move is the two-point case of path_move. Fade and rotate delegate to tween.
+Motion coordinates are x/y animation deltas, not absolute document positions.
+Outside a motion interval its endpoints are held, consistent with keyframes.
+Independent channels compose; overlapping ownership of one target/property is
+rejected rather than implicitly blended. Existing ease_in/ease_out/ease_in_out
+retain their original meanings; explicit cubic variants are available. All
+outputs sample the same timeline. No frame-dependent mutation or callbacks.
