@@ -3,7 +3,13 @@ require "rexml/document"
 require_relative "effigy/animation"
 require_relative "effigy/model"
 require_relative "effigy/svg"
+require_relative "effigy/document"
+require_relative "effigy/artwork"
 module Effigy
+  def self.artwork(source, &block)
+    Artwork.new(source).tap { |art| art.instance_eval(&block) if block }
+  end
+
   def self.model(name, &block)
     Model.new(name).tap { |m| m.instance_eval(&block); m.validate! }
   end
