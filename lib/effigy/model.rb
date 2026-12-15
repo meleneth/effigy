@@ -41,6 +41,7 @@ module Effigy
     end
   end
   class Model < Part
+    include Frames
     attr_reader :width, :height, :materials, :clips
     def initialize(name)
       super
@@ -79,7 +80,16 @@ module Effigy
       raise ArgumentError, "duplicate ID" unless ids.uniq == ids
       raise ArgumentError, "invalid ID" unless ids.all? { |n| /\A[A-Za-z_][\w.-]*\z/.match?(n.to_s) }
       clips.each_value do |c|
-        c.tracks.each { |t| raise ArgumentError, "unknown part #{t.target}" unless names.include?(t.target) }
+        c.tracks.each do |t|
+          if names.include?(t.target)
+            allowed = %i[x y rotation scale_x scale_y opacity]
+          elsif materials.key?(t.target)
+            allowed = materials.fetch(t.target).kind == :linearGradient ? %i[x1 y1 x2 y2] : %i[cx cy r fx fy]
+          else
+            raise ArgumentError, "unknown part or gradient #{t.target}"
+          end
+          raise ArgumentError, "invalid property #{t.property} for #{t.target}" unless allowed.include?(t.property)
+        end
       end
       parts.each do |p|
         p.items.grep(Array).each do |_, attrs|
@@ -94,9 +104,6 @@ module Effigy
     def svg(animation: nil, time: 0)
       validate!
       SVG.render(self, animation ? clips.fetch(animation.to_sym).sample(time) : {})
-    end
-    def frames(animation, fps:)
-      clips.fetch(animation.to_sym).frame_times(fps: fps).map { |t| svg(animation: animation, time: t) }
     end
   end
 end

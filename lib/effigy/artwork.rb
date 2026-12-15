@@ -3,6 +3,7 @@ module Effigy
   # Animates imported artwork without reducing its SVG vocabulary to Part.
   # Each sample starts from the original document, never a previous pose.
   class Artwork
+    include Frames
     attr_reader :clips
 
     def initialize(source)
@@ -26,7 +27,13 @@ module Effigy
       document = Document.parse(@source)
       clip.tracks.each do |track|
         element = document.fetch(track.target)
-        raise ArgumentError, "animation target must be an SVG group" unless element.name == "g" && element.namespace == Document::SVG_NS
+        allowed = case element.name
+                  when "g" then %i[x y rotation scale_x scale_y opacity]
+                  when "linearGradient" then %i[x1 y1 x2 y2]
+                  when "radialGradient" then %i[cx cy r fx fy]
+                  else []
+                  end
+        raise ArgumentError, "invalid SVG animation target/property" unless element.namespace == Document::SVG_NS && allowed.include?(track.property)
       end
       clips[name] = clip
     end
@@ -36,6 +43,10 @@ module Effigy
       return document.to_svg unless animation
       clips.fetch(animation.to_sym).sample(time).each do |id, state|
         element = document.fetch(id)
+        if %w[linearGradient radialGradient].include?(element.name)
+          state.each { |key, value| element.add_attribute(key.to_s, value.to_s) }
+          next
+        end
         transform = state.keys.any? { |key| key != :opacity }
         if transform
           px, py = @pivots.fetch(id, [0, 0])
@@ -49,15 +60,5 @@ module Effigy
       document.to_svg
     end
 
-    def each_frame(animation, fps:)
-      return enum_for(__method__, animation, fps: fps) unless block_given?
-      clips.fetch(animation.to_sym).frame_times(fps: fps).each do |time|
-        yield time, svg(animation: animation, time: time)
-      end
-    end
-
-    def frames(animation, fps:)
-      each_frame(animation, fps: fps).map { |_, svg| svg }
-    end
   end
 end

@@ -9,7 +9,7 @@ module Effigy
       defs = root.add_element("defs")
       model.materials.each do |name, gradient|
         g = defs.add_element(gradient.kind.to_s, {"id" => name.to_s})
-        attributes(g, gradient.attributes)
+        attributes(g, gradient.attributes.merge(pose.fetch(name, {})))
         gradient.stops.each do |offset, color, opacity|
           g.add_element("stop", {"offset" => offset.to_s, "stop-color" => color.to_s, "stop-opacity" => opacity.to_s})
         end

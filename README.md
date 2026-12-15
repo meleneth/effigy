@@ -33,3 +33,25 @@ group opacity. CSS transforms, existing SMIL animation, reference rewriting
 and path morphing are not evaluated yet. Use static, trusted source artwork;
 XML parsing is not an SVG sanitizer. DOCTYPE is rejected. Round trips are
 structural, not byte-identical.
+
+## Easing and gradient motion
+
+Each key's optional `ease:` controls the segment from that key to the next.
+Supported values: `linear`, `step`, `ease_in` (quadratic), `ease_out`
+(quadratic), and `ease_in_out` (smoothstep).
+
+```ruby
+animation :pulse, duration: 1, looping: true do
+  track :light, :r do
+    key 0, 0.25, ease: :ease_in_out
+    key 0.5, 0.75, ease: :ease_in_out
+    key 1, 0.25
+  end
+end
+```
+
+Tracks may target named gradients as well as parts in either authoring route.
+Linear gradients support x1/y1/x2/y2; radial gradients support cx/cy/r/fx/fy.
+Values are unitless SVG coordinates, interpreted in the gradient's existing
+coordinate system. Stop/color animation is not yet supported.
+Both Model and Artwork offer each_frame (timestamp and SVG) and frames (SVG array).

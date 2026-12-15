@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 require "rexml/document"
 require_relative "effigy/animation"
+require_relative "effigy/frames"
 require_relative "effigy/model"
 require_relative "effigy/svg"
 require_relative "effigy/document"
