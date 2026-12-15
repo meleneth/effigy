@@ -6,6 +6,9 @@ require_relative "effigy/model"
 require_relative "effigy/svg"
 require_relative "effigy/document"
 require_relative "effigy/artwork"
+require_relative "effigy/rasterizer"
+require_relative "effigy/png"
+require_relative "effigy/export"
 module Effigy
   def self.artwork(source, &block)
     Artwork.new(source).tap { |art| art.instance_eval(&block) if block }

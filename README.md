@@ -4,7 +4,7 @@ Ruby DSL for articulated vector art. Sample named clips at explicit timestamps a
 
 Run `bundle install`, `bundle exec rspec`, and `bundle exec ruby examples/knight.rb > knight.svg`.
 
-Initial implementation supports nested groups, geometry, reusable gradients and linear transform tracks. Rasterization is future work. Frames use half-open intervals [0,duration).
+Initial implementation supports nested groups, geometry, reusable gradients and linear transform tracks. PNG rasterization is available through the optional resvg CLI. Frames use half-open intervals [0,duration).
 
 ## Existing SVG artwork
 
@@ -55,3 +55,26 @@ Linear gradients support x1/y1/x2/y2; radial gradients support cx/cy/r/fx/fy.
 Values are unitless SVG coordinates, interpreted in the gradient's existing
 coordinate system. Stop/color animation is not yet supported.
 Both Model and Artwork offer each_frame (timestamp and SVG) and frames (SVG array).
+
+## Rasterized output
+
+Install a compatible resvg CLI on PATH (or supply its absolute executable path).
+The gem itself does not require a renderer for SVG-only operations.
+
+```ruby
+export = Effigy::Export.new(model)
+File.binwrite("pose.png", export.png(animation: :attack, time: 0.24))
+export.sequence(:attack, fps: 30, directory: "build/attack")
+```
+
+The same interface works with imported Artwork. A custom backend implements
+`render(svg)` and returns PNG bytes. Output uses the SVG's intrinsic dimensions;
+the default backend adds no background. Use a fixed SVG canvas for animation.
+The sequence includes numbered PNGs and a versioned JSON manifest containing
+timestamps, frame durations, dimensions and SHA-256 digests. It stages output
+beside the destination and publishes only after all frames succeed. Existing
+destinations are rejected; callers must serialize concurrent writers targeting
+the same directory. PNG validation checks headers and dimensions, not full
+decoding. Pin the renderer version, fonts and source resources for reproducible
+pixel output. Only render trusted artwork; the renderer is not sandboxed here.
+No atlas packing or engine-specific metadata is performed.
