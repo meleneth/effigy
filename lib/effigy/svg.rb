@@ -32,10 +32,8 @@ module Effigy
     end
     def render_part(parent, part, pose)
       s = pose.fetch(part.name, {})
-      x, y = part.position_xy
-      px, py = part.pivot_xy
       group = parent.add_element("g", {"id" => part.name.to_s})
-      group.add_attribute("transform", "translate(#{x + s.fetch(:x, 0)} #{y + s.fetch(:y, 0)}) translate(#{px} #{py}) rotate(#{s.fetch(:rotation, 0)}) scale(#{s.fetch(:scale_x, 1)} #{s.fetch(:scale_y, 1)}) translate(#{-px} #{-py})")
+      group.add_attribute("transform", part.transform(s).svg)
       group.add_attribute("opacity", s[:opacity].to_s) if s.key?(:opacity)
       part.items.each do |item|
         if item.is_a?(Part)

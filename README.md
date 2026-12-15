@@ -156,3 +156,24 @@ default to stdout when no output is specified (or when output is "-").
 Existing output files/directories are rejected. After installing the gem,
 use `effigy` directly. `effigy help` and `effigy svg --help` print usage.
 The knight and arcane examples also retain their direct Ruby invocation.
+
+## Attachment points
+
+Declare anchors within a procedural part's local coordinate system:
+
+```ruby
+part :weapon do
+  position 0, 30
+  anchor :sword_tip, 40, 0
+  path "M0 -4 L30 -4 L40 0 L30 4 L0 4 Z"
+end
+```
+
+`model.anchors(animation: :attack, time: 0.24)` returns a hash of anchor names
+to [x,y] in root SVG user units. Anchors inherit all ancestor transforms,
+including pivot, rotation, nonuniform scale and translation. Anchor names
+must be unique per model. `model.snapshot` returns [svg, anchors] from one
+sampled pose. Manifest version 2 includes an anchors object per frame and
+anchor_space: svg_user_units. Coordinates are not automatically converted to
+raster pixels if the renderer scales the canvas. Imported artwork currently
+exports empty anchor objects; imported transform-list evaluation is future work.

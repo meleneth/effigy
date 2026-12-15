@@ -32,7 +32,13 @@ module Effigy
         entries = []
         dimensions = nil
         times.each_with_index do |time, index|
-          bytes = png(animation: animation, time: time)
+          if @source.respond_to?(:snapshot)
+            svg, anchors = @source.snapshot(animation: animation, time: time)
+            bytes = @backend.render(svg)
+          else
+            anchors = {}
+            bytes = png(animation: animation, time: time)
+          end
           size = PNG.dimensions(bytes)
           dimensions ||= size
           raise Rasterizer::Error, "inconsistent frame dimensions" unless dimensions == size
@@ -41,11 +47,12 @@ module Effigy
           entries << {
             index: index, time: time,
             duration: [1.0 / rate, clip.duration - time].min,
-            file: filename, sha256: Digest::SHA256.hexdigest(bytes)
+            file: filename, sha256: Digest::SHA256.hexdigest(bytes),
+            anchors: anchors
           }
         end
         manifest = {
-          format_version: 1, animation: animation.to_s, fps: rate,
+          format_version: 2, anchor_space: "svg_user_units", animation: animation.to_s, fps: rate,
           duration: clip.duration, width: dimensions.fetch(0),
           height: dimensions.fetch(1), frames: entries
         }

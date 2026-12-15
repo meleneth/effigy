@@ -2,9 +2,10 @@
 module Effigy
   class Part
     include Procedural
-    attr_reader :name, :items, :pivot_xy, :position_xy
+    attr_reader :name, :items, :pivot_xy, :position_xy, :attachments
     def initialize(name)
       @name, @items = name.to_sym, []
+      @attachments = {}
       @pivot_xy, @position_xy = [0, 0], [0, 0]
     end
     def pivot(x, y)
@@ -13,6 +14,16 @@ module Effigy
     def position(x, y)
       @position_xy = [Float(x), Float(y)]
     end
+    def anchor(name, x, y)
+      name = name.to_sym
+      raise ArgumentError, "duplicate anchor #{name}" if attachments.key?(name)
+      attachments[name] = [Geometry.number(x), Geometry.number(y)].freeze
+    end
+
+    def transform(state)
+      Transform.new(position_xy, pivot_xy, state)
+    end
+
     def part(name, &block)
       child = Part.new(name)
       child.instance_eval(&block) if block
@@ -76,6 +87,8 @@ module Effigy
     def validate!
       raise ArgumentError, "canvas required" unless width && height
       parts = flatten
+      anchor_names = parts.flat_map { |p| p.attachments.keys }
+      raise ArgumentError, "duplicate anchor" unless anchor_names.uniq == anchor_names
       names = parts.map(&:name)
       stop_ids = materials.values.flat_map { |g| g.stops.filter_map { |s| s[3] } }
       ids = names + materials.keys + stop_ids
@@ -105,9 +118,38 @@ module Effigy
       end
       self
     end
-    def svg(animation: nil, time: 0)
+    def pose(animation: nil, time: 0)
       validate!
-      SVG.render(self, animation ? clips.fetch(animation.to_sym).sample(time) : {})
+      animation ? clips.fetch(animation.to_sym).sample(time) : {}
+    end
+
+    def svg(animation: nil, time: 0)
+      SVG.render(self, pose(animation: animation, time: time))
+    end
+
+    def anchors(animation: nil, time: 0)
+      evaluate_anchors(pose(animation: animation, time: time))
+    end
+
+    # One pose drives both the rendered geometry and attachment metadata.
+    def snapshot(animation: nil, time: 0)
+      state = pose(animation: animation, time: time)
+      [SVG.render(self, state), evaluate_anchors(state)]
+    end
+
+    private
+
+    def evaluate_anchors(state)
+      result = {}
+      walk = lambda do |part, ancestors|
+        transforms = [part.transform(state.fetch(part.name, {})), *ancestors]
+        part.attachments.each do |name, point|
+          result[name] = transforms.reduce(point) { |p, transform| transform.apply(p) }
+        end
+        part.items.grep(Part).each { |child| walk.call(child, transforms) }
+      end
+      walk.call(self, [])
+      result
     end
   end
 end

@@ -14,6 +14,8 @@ model = Effigy.model(:knight) do
       rect x: -5, y: 0, width: 10, height: 30, rx: 4, fill: :steel
       part :sword do
         position 0, 30
+        anchor :sword_tip, 40, 0
+        anchor :grip, 0, 0
         path "M0 -4 L30 -4 L40 0 L30 4 L0 4 Z", fill: :steel
       end
     end
