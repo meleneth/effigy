@@ -11,6 +11,7 @@ module Effigy
       @source = Document.parse(source).to_svg.freeze
       @clips = {}
       @pivots = {}
+      @attachments = {}
     end
 
     def pivot(id, x, y)
@@ -18,6 +19,24 @@ module Effigy
       pair = [Float(x), Float(y)]
       raise ArgumentError, "invalid pivot" unless pair.all?(&:finite?)
       @pivots[id.to_sym] = pair.freeze
+    end
+
+    def anchor(name, target:, x:, y:)
+      name = name.to_sym
+      raise ArgumentError, "duplicate anchor #{name}" if @attachments.key?(name)
+      document = Document.parse(@source)
+      element = document.fetch(target)
+      attachment_matrix(document, element)
+      @attachments[name] = [target.to_sym, [Geometry.number(x), Geometry.number(y)].freeze].freeze
+    end
+
+    def anchors(animation: nil, time: 0)
+      evaluate_anchors(sample_document(animation, time))
+    end
+
+    def snapshot(animation: nil, time: 0)
+      document = sample_document(animation, time)
+      [document.to_svg, evaluate_anchors(document)]
     end
 
     def animation(name, **options, &block)
@@ -38,13 +57,23 @@ module Effigy
                   end
         raise ArgumentError, "invalid SVG animation target/property" unless element.namespace == Document::SVG_NS && allowed.include?(track.property)
       end
-      raise ArgumentError, "anchor events require attachment support" if clip.events.any?(&:anchor)
+      clip.events.each do |marker|
+        if marker.anchor && !@attachments.key?(marker.anchor)
+          raise ArgumentError, "unknown event anchor #{marker.anchor}"
+        end
+      end
       clips[name] = clip
     end
 
     def svg(animation: nil, time: 0)
+      sample_document(animation, time).to_svg
+    end
+
+    private
+
+    def sample_document(animation, time)
       document = Document.parse(@source)
-      return document.to_svg unless animation
+      return document unless animation
       clips.fetch(animation.to_sym).sample(time).each do |id, state|
         element = document.fetch(id)
         if element.name == "path"
@@ -62,14 +91,41 @@ module Effigy
         transform = state.keys.any? { |key| key != :opacity }
         if transform
           px, py = @pivots.fetch(id, [0, 0])
-          delta = "translate(#{state.fetch(:x, 0)} #{state.fetch(:y, 0)}) translate(#{px} #{py}) rotate(#{state.fetch(:rotation, 0)}) scale(#{state.fetch(:scale_x, 1)} #{state.fetch(:scale_y, 1)}) translate(#{-px} #{-py})"
+          delta = Transform.new([0, 0], [px, py], state).svg
           # Base transform establishes the local coordinate system. Delta
           # operates inside that system, including the local pivot.
           element.add_attribute("transform", [element.attributes["transform"], delta].compact.join(" "))
         end
         element.add_attribute("opacity", state[:opacity].to_s) if state.key?(:opacity)
       end
-      document.to_svg
+      document
+    end
+
+    def evaluate_anchors(document)
+      @attachments.transform_values do |target, point|
+        attachment_matrix(document, document.fetch(target)).apply(point)
+      end
+    end
+
+    # Root SVG user coordinates, not viewport or raster coordinates.
+    # Reject coordinate systems we do not currently evaluate.
+    def attachment_matrix(document, element)
+      matrix = Affine.identity
+      unless element.namespace == Document::SVG_NS && %w[g path rect circle ellipse line polygon polyline].include?(element.name)
+        raise ArgumentError, "unsupported anchor target #{element.name}"
+      end
+      node = element
+      until node.equal?(document.root)
+        unless node.namespace == Document::SVG_NS && %w[g a path rect circle ellipse line polygon polyline].include?(node.name)
+          raise ArgumentError, "unsupported anchor ancestor #{node.name}"
+        end
+        if node.attributes["style"].to_s.match?(/(?:^|;)\s*transform(?:-origin|-box)?\s*:/)
+          raise ArgumentError, "CSS transforms are not supported for anchors"
+        end
+        matrix = Affine.parse(node.attributes["transform"]) * matrix
+        node = node.parent
+      end
+      matrix
     end
 
   end

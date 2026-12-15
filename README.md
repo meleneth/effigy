@@ -175,8 +175,7 @@ including pivot, rotation, nonuniform scale and translation. Anchor names
 must be unique per model. `model.snapshot` returns [svg, anchors] from one
 sampled pose. Manifest version 2 includes an anchors object per frame and
 anchor_space: svg_user_units. Coordinates are not automatically converted to
-raster pixels if the renderer scales the canvas. Imported artwork currently
-exports empty anchor objects; imported transform-list evaluation is future work.
+raster pixels if the renderer scales the canvas. Imported artwork supports anchors on named shapes and groups.
 
 ## Animation event markers
 
@@ -192,7 +191,7 @@ names are allowed. Nonlooping clips accept events on [0,duration]; looping
 clips use [0,duration), with the next cycle's zero representing the seam.
 `model.events(:attack)` returns one cycle of resolved markers; anchor positions
 are sampled at the exact marker timestamp, independently of bake FPS.
-Imported artwork supports unanchored markers only. Manifest version 3 adds
+Imported artwork supports anchored and unanchored markers. Manifest version 3 adds
 top-level looping and events fields, retaining per-frame anchors from v2.
 Effigy describes events but never dispatches gameplay actions.
 
@@ -271,3 +270,27 @@ spline translation. Browser SMIL support is required. Input must have stable
 element structure and must not already contain native animations; existing
 CSS animations or external resources are not made self-contained. Events
 remain metadata in the PNG manifest and are not dispatched by SVG previews.
+
+## Imported attachment points
+
+```ruby
+art = Effigy.artwork(File.read("knight.svg")) do
+  anchor :sword_tip, target: :blade, x: 40, y: 0
+  animation :attack, duration: 1 do
+    track :arm, :rotation do
+      key 0, 0
+      key 1, 90
+    end
+    event :impact, at: 0.75, anchor: :sword_tip
+  end
+end
+```
+
+Anchors are declared before clips that reference them. They resolve through
+the sampled SVG DOM, including unnamed ancestors and original transform
+lists (matrix, translate, scale, rotate, skewX, skewY). Coordinates are root
+SVG user units, excluding the root viewport transform. The same snapshot
+and event APIs and manifest v3 apply to both authoring routes. Nested SVG
+viewports, use instances, resource coordinate systems and CSS transforms
+are not evaluated; use ordinary groups and shapes with SVG transform
+attributes. External or stylesheet-defined transforms are not detected.

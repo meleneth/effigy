@@ -49,13 +49,13 @@ RSpec.describe "animation events" do
     end.to raise_error(ArgumentError, /unknown event anchor/)
   end
 
-  it "supports unanchored events for imported artwork" do
+  it "supports imported events and rejects unknown anchors" do
     art = Effigy.artwork('<svg xmlns="http://www.w3.org/2000/svg"/>') do
       animation(:idle, duration: 1) { event :sound, at: 0.5 }
     end
     expect(art.events(:idle)).to eq([{name: :sound, time: 0.5}])
     expect do
       art.animation(:bad, duration: 1) { event :impact, at: 0, anchor: :missing }
-    end.to raise_error(ArgumentError, /attachment support/)
+    end.to raise_error(ArgumentError, /unknown event anchor/)
   end
 end
