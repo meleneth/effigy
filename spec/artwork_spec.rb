@@ -28,6 +28,6 @@ RSpec.describe Effigy::Artwork do
   end
 
   it "exports timestamped frame sequences" do
-    expect(artwork.each_frame(:attack, fps: 4).map(&:first)).to eq([0.0, 0.25, 0.5, 0.75])
+    expect(artwork.each_frame(:attack, fps: 4).map { |time, _svg| time }).to eq([0.0, 0.25, 0.5, 0.75])
   end
 end
