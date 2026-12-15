@@ -78,3 +78,33 @@ the same directory. PNG validation checks headers and dimensions, not full
 decoding. Pin the renderer version, fonts and source resources for reproducible
 pixel output. Only render trusted artwork; the renderer is not sandboxed here.
 No atlas packing or engine-specific metadata is performed.
+
+## Procedural geometry and recipes
+
+```ruby
+gem_shape = Effigy::Recipe.new do |radius:, paint:|
+  regular_polygon sides: 6, radius: radius, fill: paint
+  star points: 6, outer: radius * 0.8, inner: radius * 0.25,
+       fill: "white", opacity: 0.4
+end
+
+model = Effigy.model(:gems) do
+  canvas 128, 128
+  part :ruby do
+    position 32, 64
+    use_recipe gem_shape, radius: 20, paint: "red"
+  end
+  part :sapphire do
+    position 96, 64
+    use_recipe gem_shape, radius: 20, paint: "blue"
+  end
+end
+```
+
+Recipes are ordinary Ruby objects with explicit parameters, scoped to the
+receiving part. They can compose other recipes and use ordinary Ruby control
+flow. No global registry or RNG is introduced. Geometry helpers emit standard
+SVG polygon coordinates. `draw_path` constructs absolute move, line, quadratic,
+cubic, arc and close commands; raw path strings remain supported unchanged.
+Generated coordinates are rounded to nine decimal places.
+See `examples/arcane.rb` for an animated procedural model.

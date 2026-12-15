@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 module Effigy
   class Part
+    include Procedural
     attr_reader :name, :items, :pivot_xy, :position_xy
     def initialize(name)
       @name, @items = name.to_sym, []
