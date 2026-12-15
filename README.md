@@ -136,3 +136,23 @@ rounding. Stop opacity and offset are unitless numbers in [0,1]. Stops retain
 declaration order; SVG's normal nondecreasing-offset clamping applies if
 animated offsets cross. CSS rules overriding presentation attributes are not
 evaluated. Named colors remain valid for static artwork.
+
+## Command-line interface
+
+Ruby model files are trusted executable source. Their final expression must
+return an Effigy::Model or Effigy::Artwork. Do not run untrusted model files.
+The CLI supports discovery, single SVG/PNG poses and complete PNG sequences.
+
+```bash
+bundle exec exe/effigy clips examples/arcane.rb
+bundle exec exe/effigy svg examples/arcane.rb -a idle -t 0.5 -o pose.svg
+bundle exec exe/effigy png examples/arcane.rb -a idle -t 0.5 -o pose.png
+bundle exec exe/effigy sequence examples/arcane.rb -a idle --fps 30 -o build/arcane
+```
+
+The last command produces 60 PNGs and a JSON manifest for the two-second clip.
+PNG commands require resvg on PATH or `--renderer /path/to/resvg`. SVG and PNG
+default to stdout when no output is specified (or when output is "-").
+Existing output files/directories are rejected. After installing the gem,
+use `effigy` directly. `effigy help` and `effigy svg --help` print usage.
+The knight and arcane examples also retain their direct Ruby invocation.

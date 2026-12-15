@@ -27,4 +27,7 @@ model = Effigy.model(:knight) do
     end
   end
 end
-puts model.svg(animation: :attack, time: Float(ARGV.fetch(0, "0")))
+if $PROGRAM_NAME == __FILE__
+  puts model.svg(animation: :attack, time: Float(ARGV.fetch(0, "0")))
+end
+model

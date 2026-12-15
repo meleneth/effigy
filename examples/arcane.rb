@@ -40,4 +40,7 @@ model = Effigy.model(:arcane) do
   end
 end
 
-puts model.svg(animation: :idle, time: Float(ARGV.fetch(0, "0")))
+if $PROGRAM_NAME == __FILE__
+  puts model.svg(animation: :idle, time: Float(ARGV.fetch(0, "0")))
+end
+model
