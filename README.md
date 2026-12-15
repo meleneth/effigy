@@ -226,3 +226,28 @@ and ordinary part tracks remain supported. Filter support depends on the
 renderer. Resource graphs are not exhaustively validated (e.g. arbitrary
 literal URLs, dependency cycles and filter input names).
 See examples/shield.rb for a combined demonstration.
+
+## Geometry deformation
+
+Named procedural paths (using `id:`) and imported SVG paths can animate
+their `d` attribute:
+
+```ruby
+path "M0 0 Q10 20 20 0 Z", id: :body
+animation :bend, duration: 1 do
+  track :body, :d do
+    key 0, "M0 0 Q10 20 20 0 Z", ease: :ease_in_out
+    key 1, "M0 0 Q30 40 20 0 Z"
+  end
+end
+```
+
+Morph keys require explicit uppercase absolute M/L/H/V/C/S/Q/T/A/Z
+commands, with one command per operand group, and identical command
+topology throughout a track. Arc flags must match. Coordinates and control
+points interpolate using the existing easing functions, rounded to nine
+decimal places on output. No automatic topology matching, relative command
+normalization or mesh deformation. Nonanimated paths still accept raw SVG.
+The authored base path is independent of the animation keys. Anchors remain
+part-local and do not automatically follow deformed contours.
+See examples/slime.rb for squash-and-stretch.

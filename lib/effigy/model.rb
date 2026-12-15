@@ -95,7 +95,11 @@ module Effigy
       raise ArgumentError, "duplicate anchor" unless anchor_names.uniq == anchor_names
       names = parts.map(&:name)
       stop_ids = materials.values.flat_map { |g| g.stops.filter_map { |s| s[3] } }
-      ids = names + materials.keys + stop_ids + resources.keys
+      shape_ids = parts.flat_map do |p|
+        p.items.grep(Array).filter_map { |tag, attrs| [attrs[:id].to_sym, tag] if attrs[:id] }
+      end
+      shape_kinds = shape_ids.to_h
+      ids = names + materials.keys + stop_ids + resources.keys + shape_ids.map(&:first)
       raise ArgumentError, "duplicate ID" unless ids.uniq == ids
       raise ArgumentError, "invalid ID" unless ids.all? { |n| /\A[A-Za-z_][\w.-]*\z/.match?(n.to_s) }
       clips.each_value do |c|
@@ -109,6 +113,8 @@ module Effigy
             allowed = %i[x y rotation scale_x scale_y opacity]
           elsif materials.key?(t.target)
             allowed = materials.fetch(t.target).kind == :linearGradient ? %i[x1 y1 x2 y2] : %i[cx cy r fx fy]
+          elsif shape_kinds[t.target] == :path
+            allowed = %i[d]
           elsif stop_ids.include?(t.target)
             allowed = %i[stop_color stop_opacity offset]
           else

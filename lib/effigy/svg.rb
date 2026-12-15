@@ -42,7 +42,8 @@ module Effigy
           render_part(group, item, pose)
         else
           tag, attrs = item
-          attributes(group.add_element(tag.to_s), attrs)
+          state = attrs[:id] ? pose.fetch(attrs[:id].to_sym, {}) : {}
+          attributes(group.add_element(tag.to_s), attrs.merge(state))
         end
       end
     end

@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 module Effigy
   class Track
-    PROPERTIES = %i[x y rotation scale_x scale_y opacity x1 y1 x2 y2 cx cy r fx fy stop_color stop_opacity offset].freeze
+    PROPERTIES = %i[x y rotation scale_x scale_y opacity x1 y1 x2 y2 cx cy r fx fy stop_color stop_opacity offset d].freeze
     EASINGS = %i[linear step ease_in ease_out ease_in_out].freeze
     attr_reader :target, :property, :keys
     def initialize(target, property)
@@ -10,17 +10,24 @@ module Effigy
     end
     def key(time, value, ease: :linear)
       t = Float(time)
-      v = property == :stop_color ? normalize_color(value) : Float(value)
-      raise ArgumentError, "invalid key" unless t.finite? && (v.is_a?(String) || v.finite?) && t >= 0
+      v = case property
+          when :stop_color then normalize_color(value)
+          when :d then PathMorph.parse(value)
+          else Float(value)
+          end
+      raise ArgumentError, "invalid key" unless t.finite? && (v.is_a?(String) || v.is_a?(PathMorph) || v.finite?) && t >= 0
       raise ArgumentError, "keys must increase" if keys.any? && t <= keys.last.first
       raise ArgumentError, "negative radius" if property == :r && v.negative?
       raise ArgumentError, "invalid opacity" if %i[opacity stop_opacity offset].include?(property) && !v.between?(0, 1)
       raise ArgumentError, "unknown easing" unless EASINGS.include?(ease)
+      if property == :d && keys.any? && !keys.last[1].compatible?(v)
+        raise ArgumentError, "incompatible morph topology"
+      end
       keys << [t, v, ease]
     end
     def sample(t)
-      return keys.first[1] if t <= keys.first.first
-      return keys.last[1] if t >= keys.last.first
+      return output(keys.first[1]) if t <= keys.first.first
+      return output(keys.last[1]) if t >= keys.last.first
       a, b = keys.each_cons(2).find { |l, r| t >= l.first && t <= r.first }
       u = (t - a.first) / (b.first - a.first)
       u = case a[2]
@@ -30,11 +37,16 @@ module Effigy
           when :ease_in_out then u * u * (3 - 2 * u)
           else u
           end
+      return a[1].interpolate(b[1], u) if property == :d
       return interpolate_color(a[1], b[1], u) if property == :stop_color
       a[1] * (1 - u) + b[1] * u
     end
 
     private
+
+    def output(value)
+      property == :d ? value.to_svg : value
+    end
 
     def normalize_color(value)
       hex = String(value)
