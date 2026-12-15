@@ -3,7 +3,7 @@ require "optparse"
 
 module Effigy
   class CLI
-    COMMANDS = %w[clips svg png sequence].freeze
+    COMMANDS = %w[clips svg png sequence animated-svg].freeze
 
     def initialize(stdout: $stdout, stderr: $stderr)
       @stdout, @stderr = stdout, stderr
@@ -13,7 +13,7 @@ module Effigy
       args = arguments.dup
       command = args.shift
       if command.nil? || %w[-h --help help].include?(command)
-        @stdout.puts("Usage: effigy <clips|svg|png|sequence> MODEL.rb [options]")
+        @stdout.puts("Usage: effigy <clips|svg|png|sequence|animated-svg> MODEL.rb [options]")
         return 0
       end
       raise ArgumentError, "unknown command #{command}" unless COMMANDS.include?(command)
@@ -39,6 +39,10 @@ module Effigy
         raise ArgumentError, "sequence requires --animation and --output" unless options[:animation] && options[:output]
         raise ArgumentError, "invalid fps" unless options[:fps].finite? && options[:fps].positive?
       end
+      if command == "animated-svg"
+        raise ArgumentError, "animated-svg requires --animation" unless options[:animation]
+        raise ArgumentError, "invalid fps" unless options[:fps].finite? && options[:fps].positive?
+      end
       source = load_model(args.first)
       animation = options[:animation]
       source.clips.fetch(animation.to_sym) if animation
@@ -47,6 +51,8 @@ module Effigy
         source.clips.each { |name, clip| @stdout.puts("#{name}\t#{clip.duration}") }
       when "svg"
         write(source.svg(animation: animation, time: options[:time]), options[:output])
+      when "animated-svg"
+        write(source.animated_svg(animation, fps: options[:fps]), options[:output])
       when "png", "sequence"
         exporter = Export.new(source, backend: Rasterizer::Resvg.new(executable: options[:renderer]))
         if command == "png"

@@ -251,3 +251,23 @@ normalization or mesh deformation. Nonanimated paths still accept raw SVG.
 The authored base path is independent of the animation keys. Anchors remain
 part-local and do not automatically follow deformed contours.
 See examples/slime.rb for squash-and-stretch.
+
+## Animated SVG previews
+
+```ruby
+File.write("preview.svg", model.animated_svg(:attack, fps: 30))
+```
+
+```bash
+bundle exec exe/effigy animated-svg examples/slime.rb -a bounce --fps 30 -o slime.svg
+```
+
+The exporter samples the existing evaluator and emits discrete SMIL animation
+on changing attributes only. It does not generate JavaScript or duplicate
+geometry for every frame. Looping clips retain the same half-open sample
+interval as PNG sequences; nonlooping clips additionally sample the terminal
+pose and freeze there. This is a sampled preview, not continuous native
+spline translation. Browser SMIL support is required. Input must have stable
+element structure and must not already contain native animations; existing
+CSS animations or external resources are not made self-contained. Events
+remain metadata in the PNG manifest and are not dispatched by SVG previews.
