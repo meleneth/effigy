@@ -19,6 +19,7 @@ module Effigy
           g.add_element("stop", attrs)
         end
       end
+      model.resources.each_value { |resource| defs.add_element(resource.element.deep_clone) }
       render_part(root, model, pose)
       output = String.new
       REXML::Formatters::Default.new.write(root, output)
@@ -26,13 +27,14 @@ module Effigy
     end
     def attributes(element, attrs)
       attrs.each do |key, value|
-        value = "url(##{value})" if %i[fill stroke].include?(key) && value.is_a?(Symbol)
+        value = "url(##{value})" if Resources.reference?(key) && value.is_a?(Symbol)
         element.add_attribute(key.to_s.tr("_", "-"), value.to_s)
       end
     end
     def render_part(parent, part, pose)
       s = pose.fetch(part.name, {})
       group = parent.add_element("g", {"id" => part.name.to_s})
+      attributes(group, part.presentation.reject { |k, _| %w[id transform].include?(k.to_s) })
       group.add_attribute("transform", part.transform(s).svg)
       group.add_attribute("opacity", s[:opacity].to_s) if s.key?(:opacity)
       part.items.each do |item|

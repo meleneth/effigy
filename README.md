@@ -195,3 +195,34 @@ are sampled at the exact marker timestamp, independently of bake FPS.
 Imported artwork supports unanchored markers only. Manifest version 3 adds
 top-level looping and events fields, retaining per-frame anchors from v2.
 Effigy describes events but never dispatches gameplay actions.
+
+## SVG resources
+
+```ruby
+pattern :tiles, width: 8, height: 8, patternUnits: "userSpaceOnUse" do
+  rect width: 8, height: 8, fill: "#334155"
+end
+clip_path :outline do
+  circle cx: 32, cy: 32, r: 24
+end
+filter :glow do
+  gaussian_blur std_deviation: 2, in: "SourceGraphic", result: "blur"
+  merge "blur", "SourceGraphic"
+end
+part :face, clip_path: :outline, filter: :glow do
+  rect width: 64, height: 64, fill: :tiles
+end
+```
+
+Masks, patterns, clipping paths and filters are named definitions backed by
+REXML elements. Shape helpers and recipes are available inside geometric
+resources. Filters expose gaussian_blur, offset, merge and an explicit
+`node(:feColorMatrix, **attributes)` escape hatch for supported SVG primitives.
+Use SVG spelling for case-sensitive attributes such as patternUnits and
+stdDeviation; snake case translates to hyphens. Symbolic paint, clip, mask
+and filter references emit url(#id). Use strings for literal values.
+Resource definitions are static in this iteration; animated gradient stops
+and ordinary part tracks remain supported. Filter support depends on the
+renderer. Resource graphs are not exhaustively validated (e.g. arbitrary
+literal URLs, dependency cycles and filter input names).
+See examples/shield.rb for a combined demonstration.

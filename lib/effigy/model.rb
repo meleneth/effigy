@@ -2,10 +2,11 @@
 module Effigy
   class Part
     include Procedural
-    attr_reader :name, :items, :pivot_xy, :position_xy, :attachments
+    attr_reader :name, :items, :pivot_xy, :position_xy, :attachments, :presentation
     def initialize(name)
       @name, @items = name.to_sym, []
       @attachments = {}
+      @presentation = {}
       @pivot_xy, @position_xy = [0, 0], [0, 0]
     end
     def pivot(x, y)
@@ -24,8 +25,9 @@ module Effigy
       Transform.new(position_xy, pivot_xy, state)
     end
 
-    def part(name, &block)
+    def part(name, **attrs, &block)
       child = Part.new(name)
+      child.presentation.merge!(attrs)
       child.instance_eval(&block) if block
       items << child
       child
@@ -55,10 +57,11 @@ module Effigy
   class Model < Part
     include Frames
     include Events
-    attr_reader :width, :height, :materials, :clips
+    include Resources
+    attr_reader :width, :height, :materials, :clips, :resources
     def initialize(name)
       super
-      @materials, @clips = {}, {}
+      @materials, @clips, @resources = {}, {}, {}
     end
     def canvas(w, h)
       @width, @height = Float(w), Float(h)
@@ -92,7 +95,7 @@ module Effigy
       raise ArgumentError, "duplicate anchor" unless anchor_names.uniq == anchor_names
       names = parts.map(&:name)
       stop_ids = materials.values.flat_map { |g| g.stops.filter_map { |s| s[3] } }
-      ids = names + materials.keys + stop_ids
+      ids = names + materials.keys + stop_ids + resources.keys
       raise ArgumentError, "duplicate ID" unless ids.uniq == ids
       raise ArgumentError, "invalid ID" unless ids.all? { |n| /\A[A-Za-z_][\w.-]*\z/.match?(n.to_s) }
       clips.each_value do |c|
@@ -114,11 +117,26 @@ module Effigy
           raise ArgumentError, "invalid property #{t.property} for #{t.target}" unless allowed.include?(t.property)
         end
       end
+      definitions = materials.transform_values { |g| g.kind.to_s }.merge(resources.transform_values(&:kind))
       parts.each do |p|
-        p.items.grep(Array).each do |_, attrs|
-          %i[fill stroke].each do |k|
-            v = attrs[k]
-            raise ArgumentError, "unknown material #{v}" if v.is_a?(Symbol) && !materials.key?(v)
+        [p.presentation, *p.items.grep(Array).map(&:last)].each do |attrs|
+          attrs.each do |key, value|
+            next unless value.is_a?(Symbol) && Resources.reference?(key)
+            Resources.validate_reference!(key, value, definitions)
+          end
+        end
+      end
+      resources.each_value do |resource|
+        resource.element.each_recursive do |node|
+          node.attributes.each_attribute do |attr|
+            if Resources.reference?(attr.name) && (match = /\Aurl\(#([^)]*)\)\z/.match(attr.value))
+              Resources.validate_reference!(attr.name, match[1], definitions)
+            end
+          end
+          if node.attributes["id"]
+            id = node.attributes["id"].to_sym
+            raise ArgumentError, "duplicate ID" if ids.include?(id)
+            ids << id
           end
         end
       end
