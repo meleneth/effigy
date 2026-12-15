@@ -1,0 +1,102 @@
+# frozen_string_literal: true
+module Effigy
+  class Part
+    attr_reader :name, :items, :pivot_xy, :position_xy
+    def initialize(name)
+      @name, @items = name.to_sym, []
+      @pivot_xy, @position_xy = [0, 0], [0, 0]
+    end
+    def pivot(x, y)
+      @pivot_xy = [Float(x), Float(y)]
+    end
+    def position(x, y)
+      @position_xy = [Float(x), Float(y)]
+    end
+    def part(name, &block)
+      child = Part.new(name)
+      child.instance_eval(&block) if block
+      items << child
+      child
+    end
+    %i[rect circle ellipse line polygon polyline].each do |tag|
+      define_method(tag) { |**attrs| items << [tag, attrs] }
+    end
+    def path(d, **attrs)
+      items << [:path, attrs.merge(d: d)]
+    end
+    def flatten
+      [self] + items.grep(Part).flat_map(&:flatten)
+    end
+  end
+  class Gradient
+    attr_reader :kind, :attributes, :stops
+    def initialize(kind, attributes)
+      @kind, @attributes, @stops = kind, attributes, []
+    end
+    def stop(offset, color, opacity: 1)
+      o, a = Float(offset), Float(opacity)
+      raise ArgumentError, "invalid stop" unless o.between?(0, 1) && a.between?(0, 1)
+      raise ArgumentError, "unordered stop" if stops.any? && o < stops.last.first
+      stops << [o, color, a]
+    end
+  end
+  class Model < Part
+    attr_reader :width, :height, :materials, :clips
+    def initialize(name)
+      super
+      @materials, @clips = {}, {}
+    end
+    def canvas(w, h)
+      @width, @height = Float(w), Float(h)
+      raise ArgumentError, "invalid canvas" unless [width, height].all? { |v| v.finite? && v.positive? }
+    end
+    def linear_gradient(name, from:, to:, &block)
+      gradient(name, :linearGradient, {x1: from.fetch(0), y1: from.fetch(1), x2: to.fetch(0), y2: to.fetch(1)}, &block)
+    end
+    def radial_gradient(name, center:, radius:, &block)
+      gradient(name, :radialGradient, {cx: center.fetch(0), cy: center.fetch(1), r: radius}, &block)
+    end
+    def gradient(name, kind, attrs, &block)
+      name = name.to_sym
+      raise ArgumentError, "duplicate gradient" if materials.key?(name)
+      g = Gradient.new(kind, attrs)
+      g.instance_eval(&block)
+      raise ArgumentError, "missing stops" if g.stops.empty?
+      materials[name] = g
+    end
+    def animation(name, **options, &block)
+      name = name.to_sym
+      raise ArgumentError, "duplicate clip" if clips.key?(name)
+      c = Clip.new(**options)
+      c.instance_eval(&block)
+      clips[name] = c
+    end
+    def validate!
+      raise ArgumentError, "canvas required" unless width && height
+      parts = flatten
+      names = parts.map(&:name)
+      ids = names + materials.keys
+      raise ArgumentError, "duplicate ID" unless ids.uniq == ids
+      raise ArgumentError, "invalid ID" unless ids.all? { |n| /\A[A-Za-z_][\w.-]*\z/.match?(n.to_s) }
+      clips.each_value do |c|
+        c.tracks.each { |t| raise ArgumentError, "unknown part #{t.target}" unless names.include?(t.target) }
+      end
+      parts.each do |p|
+        p.items.grep(Array).each do |_, attrs|
+          %i[fill stroke].each do |k|
+            v = attrs[k]
+            raise ArgumentError, "unknown material #{v}" if v.is_a?(Symbol) && !materials.key?(v)
+          end
+        end
+      end
+      self
+    end
+    def svg(animation: nil, time: 0)
+      validate!
+      SVG.render(self, animation ? clips.fetch(animation.to_sym).sample(time) : {})
+    end
+    def frames(animation, fps:)
+      clips.fetch(animation.to_sym).frame_times(fps: fps).map { |t| svg(animation: animation, time: t) }
+    end
+  end
+end
