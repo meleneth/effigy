@@ -10,8 +10,13 @@ module Effigy
       model.materials.each do |name, gradient|
         g = defs.add_element(gradient.kind.to_s, {"id" => name.to_s})
         attributes(g, gradient.attributes.merge(pose.fetch(name, {})))
-        gradient.stops.each do |offset, color, opacity|
-          g.add_element("stop", {"offset" => offset.to_s, "stop-color" => color.to_s, "stop-opacity" => opacity.to_s})
+        gradient.stops.each do |offset, color, opacity, id|
+          state = pose.fetch(id, {})
+          attrs = {"offset" => state.fetch(:offset, offset).to_s,
+                   "stop-color" => state.fetch(:stop_color, color).to_s,
+                   "stop-opacity" => state.fetch(:stop_opacity, opacity).to_s}
+          attrs["id"] = id.to_s if id
+          g.add_element("stop", attrs)
         end
       end
       render_part(root, model, pose)

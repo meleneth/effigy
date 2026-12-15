@@ -34,11 +34,11 @@ module Effigy
     def initialize(kind, attributes)
       @kind, @attributes, @stops = kind, attributes, []
     end
-    def stop(offset, color, opacity: 1)
+    def stop(offset, color, opacity: 1, id: nil)
       o, a = Float(offset), Float(opacity)
       raise ArgumentError, "invalid stop" unless o.between?(0, 1) && a.between?(0, 1)
       raise ArgumentError, "unordered stop" if stops.any? && o < stops.last.first
-      stops << [o, color, a]
+      stops << [o, color, a, id&.to_sym]
     end
   end
   class Model < Part
@@ -77,7 +77,8 @@ module Effigy
       raise ArgumentError, "canvas required" unless width && height
       parts = flatten
       names = parts.map(&:name)
-      ids = names + materials.keys
+      stop_ids = materials.values.flat_map { |g| g.stops.filter_map { |s| s[3] } }
+      ids = names + materials.keys + stop_ids
       raise ArgumentError, "duplicate ID" unless ids.uniq == ids
       raise ArgumentError, "invalid ID" unless ids.all? { |n| /\A[A-Za-z_][\w.-]*\z/.match?(n.to_s) }
       clips.each_value do |c|
@@ -86,8 +87,10 @@ module Effigy
             allowed = %i[x y rotation scale_x scale_y opacity]
           elsif materials.key?(t.target)
             allowed = materials.fetch(t.target).kind == :linearGradient ? %i[x1 y1 x2 y2] : %i[cx cy r fx fy]
+          elsif stop_ids.include?(t.target)
+            allowed = %i[stop_color stop_opacity offset]
           else
-            raise ArgumentError, "unknown part or gradient #{t.target}"
+            raise ArgumentError, "unknown part or gradient or stop #{t.target}"
           end
           raise ArgumentError, "invalid property #{t.property} for #{t.target}" unless allowed.include?(t.property)
         end

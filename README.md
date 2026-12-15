@@ -27,7 +27,7 @@ art.each_frame(:attack, fps: 30) do |time, svg|
 end
 ```
 
-Imported animation targets must be named SVG groups. Existing transform lists
+Imported animation targets must be named SVG groups, gradients or stops. Existing transform lists
 are preserved and local animation deltas appended. Opacity tracks replace the
 group opacity. CSS transforms, existing SMIL animation, reference rewriting
 and path morphing are not evaluated yet. Use static, trusted source artwork;
@@ -53,7 +53,7 @@ end
 Tracks may target named gradients as well as parts in either authoring route.
 Linear gradients support x1/y1/x2/y2; radial gradients support cx/cy/r/fx/fy.
 Values are unitless SVG coordinates, interpreted in the gradient's existing
-coordinate system. Stop/color animation is not yet supported.
+coordinate system. Named gradient stops support color, opacity and offset animation.
 Both Model and Artwork offer each_frame (timestamp and SVG) and frames (SVG array).
 
 ## Rasterized output
@@ -108,3 +108,31 @@ SVG polygon coordinates. `draw_path` constructs absolute move, line, quadratic,
 cubic, arc and close commands; raw path strings remain supported unchanged.
 Generated coordinates are rounded to nine decimal places.
 See `examples/arcane.rb` for an animated procedural model.
+
+## Animated gradient stops
+
+```ruby
+linear_gradient :blade, from: [0, 0], to: [1, 0] do
+  stop 0, "#334155"
+  stop 0.5, "#ffffff", id: :highlight
+  stop 1, "#334155"
+end
+
+animation :charge, duration: 1 do
+  track :highlight, :stop_color do
+    key 0, "#ffffff"
+    key 1, "#a855f7"
+  end
+  track :highlight, :offset do
+    key 0, 0.1
+    key 1, 0.9
+  end
+end
+```
+
+Imported SVG stops use their existing XML IDs. Color keys accept #RGB and
+#RRGGBB; interpolation is component-wise in encoded sRGB with nearest-byte
+rounding. Stop opacity and offset are unitless numbers in [0,1]. Stops retain
+declaration order; SVG's normal nondecreasing-offset clamping applies if
+animated offsets cross. CSS rules overriding presentation attributes are not
+evaluated. Named colors remain valid for static artwork.

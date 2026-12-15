@@ -31,6 +31,7 @@ module Effigy
                   when "g" then %i[x y rotation scale_x scale_y opacity]
                   when "linearGradient" then %i[x1 y1 x2 y2]
                   when "radialGradient" then %i[cx cy r fx fy]
+                  when "stop" then %i[stop_color stop_opacity offset]
                   else []
                   end
         raise ArgumentError, "invalid SVG animation target/property" unless element.namespace == Document::SVG_NS && allowed.include?(track.property)
@@ -43,6 +44,10 @@ module Effigy
       return document.to_svg unless animation
       clips.fetch(animation.to_sym).sample(time).each do |id, state|
         element = document.fetch(id)
+        if element.name == "stop"
+          state.each { |key, value| element.add_attribute(key.to_s.tr("_", "-"), value.to_s) }
+          next
+        end
         if %w[linearGradient radialGradient].include?(element.name)
           state.each { |key, value| element.add_attribute(key.to_s, value.to_s) }
           next
