@@ -177,3 +177,21 @@ sampled pose. Manifest version 2 includes an anchors object per frame and
 anchor_space: svg_user_units. Coordinates are not automatically converted to
 raster pixels if the renderer scales the canvas. Imported artwork currently
 exports empty anchor objects; imported transform-list evaluation is future work.
+
+## Animation event markers
+
+```ruby
+animation :attack, duration: 0.8 do
+  event :windup, at: 0.24
+  event :impact, at: 0.4, anchor: :sword_tip
+end
+```
+
+Events are ordered by timestamp, then declaration order for ties. Repeated
+names are allowed. Nonlooping clips accept events on [0,duration]; looping
+clips use [0,duration), with the next cycle's zero representing the seam.
+`model.events(:attack)` returns one cycle of resolved markers; anchor positions
+are sampled at the exact marker timestamp, independently of bake FPS.
+Imported artwork supports unanchored markers only. Manifest version 3 adds
+top-level looping and events fields, retaining per-frame anchors from v2.
+Effigy describes events but never dispatches gameplay actions.

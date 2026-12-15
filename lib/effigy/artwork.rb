@@ -4,6 +4,7 @@ module Effigy
   # Each sample starts from the original document, never a previous pose.
   class Artwork
     include Frames
+    include Events
     attr_reader :clips
 
     def initialize(source)
@@ -36,6 +37,7 @@ module Effigy
                   end
         raise ArgumentError, "invalid SVG animation target/property" unless element.namespace == Document::SVG_NS && allowed.include?(track.property)
       end
+      raise ArgumentError, "anchor events require attachment support" if clip.events.any?(&:anchor)
       clips[name] = clip
     end
 

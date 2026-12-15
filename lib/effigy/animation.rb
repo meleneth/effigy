@@ -49,11 +49,25 @@ module Effigy
     end
   end
   class Clip
-    attr_reader :duration, :tracks
+    attr_reader :duration, :tracks, :looping
     def initialize(duration:, looping: false)
       @duration, @looping, @tracks = Float(duration), looping, []
+      @events = []
       raise ArgumentError, "invalid duration" unless @duration.finite? && @duration.positive?
     end
+    def event(name, at:, anchor: nil)
+      marker = Marker.new(name, at, anchor)
+      if marker.time > duration || (looping && marker.time == duration)
+        raise ArgumentError, "event outside clip interval"
+      end
+      @events << marker
+      marker
+    end
+
+    def events
+      @events.each_with_index.sort_by { |marker, index| [marker.time, index] }.map(&:first)
+    end
+
     def track(target, property, &block)
       t = Track.new(target, property)
       t.instance_eval(&block)

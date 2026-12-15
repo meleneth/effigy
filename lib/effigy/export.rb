@@ -25,6 +25,7 @@ module Effigy
       rate = Float(fps)
       clip = @source.clips.fetch(animation.to_sym)
       times = clip.frame_times(fps: rate)
+      events = @source.events(animation)
       FileUtils.mkdir_p(parent)
       Dir.mktmpdir(".effigy-stage-", parent) do |stage|
         payload = File.join(stage, "frames")
@@ -52,9 +53,9 @@ module Effigy
           }
         end
         manifest = {
-          format_version: 2, anchor_space: "svg_user_units", animation: animation.to_s, fps: rate,
+          format_version: 3, anchor_space: "svg_user_units", animation: animation.to_s, fps: rate,
           duration: clip.duration, width: dimensions.fetch(0),
-          height: dimensions.fetch(1), frames: entries
+          height: dimensions.fetch(1), looping: clip.looping, events: events, frames: entries
         }
         File.write(File.join(payload, "manifest.json"), JSON.pretty_generate(manifest) + "\n")
         raise ArgumentError, "destination already exists" if File.exist?(destination) || File.symlink?(destination)

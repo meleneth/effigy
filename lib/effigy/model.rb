@@ -54,6 +54,7 @@ module Effigy
   end
   class Model < Part
     include Frames
+    include Events
     attr_reader :width, :height, :materials, :clips
     def initialize(name)
       super
@@ -95,6 +96,11 @@ module Effigy
       raise ArgumentError, "duplicate ID" unless ids.uniq == ids
       raise ArgumentError, "invalid ID" unless ids.all? { |n| /\A[A-Za-z_][\w.-]*\z/.match?(n.to_s) }
       clips.each_value do |c|
+        c.events.each do |marker|
+          if marker.anchor && !anchor_names.include?(marker.anchor)
+            raise ArgumentError, "unknown event anchor #{marker.anchor}"
+          end
+        end
         c.tracks.each do |t|
           if names.include?(t.target)
             allowed = %i[x y rotation scale_x scale_y opacity]

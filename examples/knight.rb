@@ -21,6 +21,8 @@ model = Effigy.model(:knight) do
     end
   end
   animation :attack, duration: 0.8 do
+    event :windup, at: 0.24
+    event :impact, at: 0.4, anchor: :sword_tip
     track :arm, :rotation do
       key 0, 0
       key 0.24, -120
